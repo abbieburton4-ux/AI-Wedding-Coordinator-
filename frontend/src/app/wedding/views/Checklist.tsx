@@ -88,6 +88,19 @@ export function Checklist() {
   // Groups the couple opened or closed themselves; the rest follow "current".
   const [toggled, setToggled] = useState<Record<string, boolean>>({});
   const dateBoxRef = useRef<HTMLElement>(null);
+  // Said after a task moves to another stage; it takes the focus the moved row had.
+  const [movedMessage, setMovedMessage] = useState<string | null>(null);
+  const movedRef = useRef<HTMLParagraphElement>(null);
+
+  useEffect(() => {
+    if (movedMessage) movedRef.current?.focus();
+  }, [movedMessage]);
+
+  const onMoved = useCallback((title: string, group: ChecklistGroup) => {
+    // The new group opens, so the task is in view where it landed.
+    setToggled((t) => ({ ...t, [group.key]: true }));
+    setMovedMessage(`Moved "${title}" to ${group.label}.`);
+  }, []);
 
   const load = useCallback(async () => {
     if (!weddingId || !USE_FASTAPI_BACKEND) return;
@@ -107,6 +120,7 @@ export function Checklist() {
     async (fn) => {
       setBusy(true);
       setError(null);
+      setMovedMessage(null);
       try {
         await fn();
         await load();
@@ -301,6 +315,12 @@ export function Checklist() {
         </p>
       )}
 
+      {movedMessage && (
+        <p ref={movedRef} tabIndex={-1} role="status" className={`mb-4 text-sm text-on-surface rounded ${focusRing}`}>
+          {movedMessage}
+        </p>
+      )}
+
       <div className="space-y-4">
         {shown.map(({ group, tasks }) => {
           const open = filtering ? true : toggled[group.key] ?? group.current;
@@ -318,6 +338,8 @@ export function Checklist() {
               categories={data.categories}
               otherLabel={data.other_label}
               allGroups={data.groups}
+              catchUpWith={dueWith}
+              onMoved={onMoved}
               addCategory={category === "all" || category === OTHER ? null : category}
               run={run}
               request={request}
@@ -536,15 +558,21 @@ function ChangeDateLink({
 // ---- A stage, or the "Catch up" group --------------------------------------------------
 
 type CategoryChoices = { categories: ChecklistCategory[]; otherLabel: string };
+/** What the edit form's "When" list needs (PD-026). */
+type MoveChoices = {
+  allGroups: ChecklistGroup[];
+  /** The stage that shares Catch up's due date, as the Catch up card says. */
+  catchUpWith: string | null;
+  onMoved: (title: string, group: ChecklistGroup) => void;
+};
 
 function GroupCard({
   base, group, tasks, open, onToggle, dueWith, canEdit, canAdd, categories, otherLabel, addCategory,
-  allGroups, run, request, busy,
+  allGroups, catchUpWith, onMoved, run, request, busy,
 }: {
   base: string; group: ChecklistGroup; tasks: ChecklistTask[]; open: boolean; onToggle: () => void;
   dueWith: string | null; canEdit: boolean; canAdd: boolean; addCategory: string | null;
-  allGroups: ChecklistGroup[]; run: Run; request: Req; busy: boolean;
-} & CategoryChoices) {
+} & MoveChoices & { run: Run; request: Req; busy: boolean } & CategoryChoices) {
   const panelId = useId();
   const overdue = group.tasks.some((t) => t.label === "overdue");
   const catchUp = group.kind === "catch_up";
@@ -591,7 +619,7 @@ function GroupCard({
             {tasks.map((t) => (
               <TaskRow key={t.id} base={base} task={t} canEdit={canEdit} categories={categories}
                 otherLabel={otherLabel} groupKey={group.key} allGroups={allGroups}
-                run={run} request={request} busy={busy} />
+                catchUpWith={catchUpWith} onMoved={onMoved} run={run} request={request} busy={busy} />
             ))}
           </ul>
         )}
@@ -634,31 +662,39 @@ function CategorySelect({
  * so "Catch up" appears once. Values are group keys.
  */
 function WhenSelect({
-  id, value, onChange, groups,
-}: { id: string; value: string; onChange: (v: string) => void; groups: ChecklistGroup[] }) {
+  id, value, onChange, groups, catchUpWith,
+}: {
+  id: string; value: string; onChange: (v: string) => void; groups: ChecklistGroup[];
+  catchUpWith: string | null;
+}) {
+  const label = (g: ChecklistGroup) => {
+    if (!g.due_on) return g.label;
+    const due = `${g.label} · Due ${formatDay(g.due_on)}`;
+    return g.kind === "catch_up" && catchUpWith ? `${due}, with ${catchUpWith}` : due;
+  };
   return (
     <select id={id} value={value} onChange={(e) => onChange(e.target.value)} className={inputClass}>
       {groups.map((g) => (
-        <option key={g.key} value={g.key}>
-          {g.due_on ? `${g.label} · Due ${formatDay(g.due_on)}` : g.label}
-        </option>
+        <option key={g.key} value={g.key}>{label(g)}</option>
       ))}
     </select>
   );
 }
 
 function TaskRow({
-  base, task, canEdit, categories, otherLabel, groupKey, allGroups, run, request, busy,
+  base, task, canEdit, categories, otherLabel, groupKey, allGroups, catchUpWith, onMoved,
+  run, request, busy,
 }: {
-  base: string; task: ChecklistTask; canEdit: boolean; groupKey: string; allGroups: ChecklistGroup[];
+  base: string; task: ChecklistTask; canEdit: boolean; groupKey: string;
   run: Run; request: Req; busy: boolean;
-} & CategoryChoices) {
+} & MoveChoices & CategoryChoices) {
   const [editing, setEditing] = useState(false);
   const [confirm, setConfirm] = useState(false);
   const [title, setTitle] = useState(task.title);
   const [notes, setNotes] = useState(task.notes ?? "");
   const [category, setCategory] = useState(task.category ?? "");
   const [when, setWhen] = useState(groupKey);
+  const [whenError, setWhenError] = useState<string | null>(null);
   const id = useId();
   const url = `${base}/tasks/${task.id}`;
 
@@ -667,6 +703,7 @@ function TaskRow({
     setNotes(task.notes ?? "");
     setCategory(task.category ?? "");
     setWhen(groupKey);
+    setWhenError(null);
   };
 
   const save = async (e: FormEvent) => {
@@ -675,11 +712,21 @@ function TaskRow({
     // Only a different group moves the task; leaving "When" alone never does, so a task
     // in one of Catch up's stages stays where it is.
     const target = when !== groupKey ? allGroups.find((g) => g.key === when) : undefined;
+    if (when !== groupKey && !target) {
+      // The stages changed while the form was open (say, the date moved).
+      setWhen(groupKey);
+      setWhenError("The stages changed while you were editing. Please choose When again.");
+      return;
+    }
+    setWhenError(null);
     const ok = await run(() => request(url, json("PATCH", {
       title, notes, category: category || null,
       ...(target ? { stage: target.add_to_stage } : {}),
     })));
-    if (ok) setEditing(false);
+    if (ok) {
+      setEditing(false);
+      if (target) onMoved(title.trim().replace(/\s+/g, " "), target);
+    }
   };
 
   if (editing) {
@@ -701,7 +748,9 @@ function TaskRow({
           <CategorySelect id={`${id}-c`} value={category} onChange={setCategory} categories={categories}
             otherLabel={otherLabel} />
           <label htmlFor={`${id}-w`} className="text-xs text-on-surface-variant">When</label>
-          <WhenSelect id={`${id}-w`} value={when} onChange={setWhen} groups={allGroups} />
+          <WhenSelect id={`${id}-w`} value={when} onChange={setWhen} groups={allGroups}
+            catchUpWith={catchUpWith} />
+          {whenError && <p role="alert" className="text-sm text-error">{whenError}</p>}
           <span className="flex items-center gap-3">
             <button type="submit" disabled={busy || !title.trim()} className={primaryButton}>Save</button>
             <button

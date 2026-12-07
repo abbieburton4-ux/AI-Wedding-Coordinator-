@@ -2670,6 +2670,15 @@ def test_api_suite():
             assert [t["id"] for t in seven["tasks"]] == [stay["id"], mv["id"]]
             assert (seven["done"], seven["total"]) == (1, 2)
             assert mv["id"] not in [t["id"] for t in eight["tasks"]]
+            # A stage-only edit keeps everything else, the tick included.
+            res = c.patch(mv_url, json={"stage": "6m"}, headers=editor_headers).json()
+            assert (res["stage"], res["position"]) == ("6m", 1)
+            assert (res["title"], res["notes"], res["category"]) == (
+                "Placeholder mover", "A mover note", "guests")
+            assert (res["done"], res["done_at"], res["done_by_name"]) == (
+                True, ticked["done_at"], ticked["done_by_name"])
+            res = c.patch(mv_url, json={"stage": "7m"}, headers=editor_headers).json()
+            assert (res["stage"], res["position"]) == ("7m", 2), "back to the bottom"
             # The stage it's already in: nothing moves.
             assert c.patch(mv_url, json={"stage": "7m"},
                            headers=editor_headers).json()["position"] == 2

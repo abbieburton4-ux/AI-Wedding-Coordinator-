@@ -2,8 +2,8 @@
 
 One list per wedding: when either partner ticks a task, everyone sees it. Anyone on
 the access list can read it and filter it by category; only owners and editors can
-tick, add, rename, re-categorise, move to another stage (PD-026), delete, change the
-wedding date or mark it confirmed. Ticking a task changes nothing else: no payment is marked paid and no
+tick, add, rename, re-categorise, move to another stage (PD-026), delete, change
+the wedding date or mark it confirmed. Ticking a task changes nothing else: no payment is marked paid and no
 booking confirmed (rule 4), and nothing here contacts anyone (rule 1).
 Due dates, "catch up" and "overdue" come from ``app.utils.checklist``.
 
