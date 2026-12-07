@@ -2,8 +2,8 @@
 
 One list per wedding: when either partner ticks a task, everyone sees it. Anyone on
 the access list can read it and filter it by category; only owners and editors can
-tick, add, rename, re-categorise, delete, change the wedding date or mark it
-confirmed. Ticking a task changes nothing else: no payment is marked paid and no
+tick, add, rename, re-categorise, move to another stage (PD-026), delete, change the
+wedding date or mark it confirmed. Ticking a task changes nothing else: no payment is marked paid and no
 booking confirmed (rule 4), and nothing here contacts anyone (rule 1).
 Due dates, "catch up" and "overdue" come from ``app.utils.checklist``.
 
@@ -61,6 +61,8 @@ class TaskPatch(BaseModel):
     notes: Optional[str] = Field(default=None, max_length=NOTES_MAX)
     # Sent as null, the task moves to "Other"; left out, its category stays.
     category: Optional[str] = None
+    # A stage key moves the task to the bottom of that stage (PD-026); left out, it stays.
+    stage: Optional[str] = None
 
 
 class DoneIn(BaseModel):
@@ -153,6 +155,21 @@ def _clean_notes(text: Optional[str]) -> Optional[str]:
         return None
     text = text.strip()
     return text or None
+
+
+def _stage(key: Optional[str]) -> str:
+    if key not in rules.STAGE_BY_KEY:
+        raise HTTPException(status_code=422, detail="That stage isn't on the checklist")
+    return key
+
+
+async def _next_position(db: AsyncSession, wedding_id: str, stage: str) -> int:
+    """One past the last task in the stage, so a new or moved task goes to the bottom."""
+    last = (await db.exec(
+        select(func.max(ChecklistTask.position)).where(
+            ChecklistTask.wedding_id == wedding_id, ChecklistTask.stage == stage)
+    )).first()
+    return (last or 0) + 1
 
 
 def _category(key: Optional[str]) -> Optional[str]:
@@ -339,16 +356,12 @@ async def add_task(
 ):
     """Adds the couple's own task to the end of a stage, in the category they pick."""
     wedding = await _editor(db, wedding_id, current_user)
-    if payload.stage not in rules.STAGE_BY_KEY:
-        raise HTTPException(status_code=422, detail="That stage isn't on the checklist")
+    stage = _stage(payload.stage)
     category = _category(payload.category)
-    last = (await db.exec(
-        select(func.max(ChecklistTask.position)).where(
-            ChecklistTask.wedding_id == wedding_id, ChecklistTask.stage == payload.stage)
-    )).first()
     row = ChecklistTask(
-        wedding_id=wedding_id, stage=payload.stage, title=_clean(payload.title),
-        notes=_clean_notes(payload.notes), position=(last or 0) + 1, source="couple",
+        wedding_id=wedding_id, stage=stage, title=_clean(payload.title),
+        notes=_clean_notes(payload.notes),
+        position=await _next_position(db, wedding_id, stage), source="couple",
         category=category,
     )
     db.add(row)
@@ -362,10 +375,19 @@ async def edit_task(
     wedding_id: str, task_id: str, payload: TaskPatch,
     current_user: User = Depends(get_current_user), db: AsyncSession = Depends(get_db),
 ):
-    """Renames a task, or changes its notes or category."""
+    """Renames a task, changes its notes or category, or moves it to another stage.
+
+    A moved task goes to the bottom of its new stage and keeps everything else,
+    including its tick (PD-026). Sending the stage it's already in doesn't move it.
+    """
     wedding = await _editor(db, wedding_id, current_user)
     row = await _task(db, task_id, wedding_id)
     updates = payload.model_dump(exclude_unset=True)
+    if "stage" in updates:
+        stage = _stage(updates["stage"])
+        if stage != row.stage:
+            row.position = await _next_position(db, wedding_id, stage)
+            row.stage = stage
     if "category" in updates:
         row.category = _category(updates["category"])
     if "title" in updates:

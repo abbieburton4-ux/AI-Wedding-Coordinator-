@@ -2638,6 +2638,62 @@ def test_api_suite():
             print("   * Categories: editors pick one when adding and change it when editing; "
                   "viewers can't; unknown keys refused")
 
+            # PD-026: moving a task to another stage from its edit form.
+            mv = c.post(f"{cl_url}/tasks", json={"stage": "8m", "title": "Placeholder mover",
+                                                 "notes": "A mover note", "category": "guests"},
+                        headers=editor_headers).json()
+            mv_url = f"{cl_url}/tasks/{mv['id']}"
+            ticked = c.put(f"{mv_url}/done", json={"done": True}, headers=editor_headers).json()
+            stay = add("7m", "Placeholder seven stayer").json()
+            assert stay["position"] == 1
+            assert c.patch(mv_url, json={"stage": "7m"},
+                           headers=viewer_headers).status_code == 403, "viewers can't move"
+            assert c.patch(mv_url, json={"stage": "13m"}, headers=editor_headers).status_code == 422
+            assert c.patch(mv_url, json={"stage": None}, headers=editor_headers).status_code == 422
+            assert c.patch(mv_url, json={"stage": "catch_up"},
+                           headers=editor_headers).status_code == 422, "a group key isn't a stage"
+            with Session(sync_engine) as s:
+                assert s.get(ChecklistTask, mv["id"]).stage == "8m", "refusals move nothing"
+            res = c.patch(mv_url, json={"stage": "7m", "title": "Placeholder mover",
+                                        "notes": "A mover note", "category": "guests"},
+                          headers=editor_headers)
+            assert res.status_code == 200, res.text
+            moved = res.json()
+            assert (moved["stage"], moved["position"]) == ("7m", 2), "to the bottom"
+            assert (moved["title"], moved["notes"], moved["category"]) == (
+                "Placeholder mover", "A mover note", "guests")
+            assert (moved["done"], moved["done_at"], moved["done_by_name"]) == (
+                True, ticked["done_at"], ticked["done_by_name"]), "the tick moves with it"
+            body = c.get(cl_url, headers=viewer_headers).json()
+            seven = next(g for g in body["groups"] if g["key"] == "7m")
+            eight = next(g for g in body["groups"] if g["key"] == "8m")
+            assert [t["id"] for t in seven["tasks"]] == [stay["id"], mv["id"]]
+            assert (seven["done"], seven["total"]) == (1, 2)
+            assert mv["id"] not in [t["id"] for t in eight["tasks"]]
+            # The stage it's already in: nothing moves.
+            assert c.patch(mv_url, json={"stage": "7m"},
+                           headers=editor_headers).json()["position"] == 2
+            # Into "Catch up", by the group's add_to_stage: shown there, at the bottom.
+            res = c.patch(f"{cl_url}/tasks/{stay['id']}", json={"stage": "10m"},
+                          headers=editor_headers).json()
+            assert (res["stage"], res["label"]) == ("10m", "catch_up")
+            body = c.get(cl_url, headers=viewer_headers).json()
+            assert body["groups"][0]["kind"] == "catch_up"
+            assert body["groups"][0]["tasks"][-1]["id"] == stay["id"]
+            # Into a stage that has passed since the date was set: overdue unless done.
+            checklist_module._today = lambda: D(2026, 12, 25)
+            res = c.patch(f"{cl_url}/tasks/{stay['id']}", json={"stage": "9m"},
+                          headers=editor_headers).json()
+            assert (res["stage"], res["label"]) == ("9m", "overdue")
+            res = c.patch(mv_url, json={"stage": "9m"}, headers=editor_headers).json()
+            assert (res["stage"], res["done"], res["label"]) == ("9m", True, None)
+            checklist_module._today = lambda: D(2026, 11, 5)
+            assert c.delete(mv_url, headers=editor_headers).status_code == 204
+            assert c.delete(f"{cl_url}/tasks/{stay['id']}",
+                            headers=editor_headers).status_code == 204
+            print("   * Move: editors move a task to another stage's bottom, tick and all; "
+                  "catch up and overdue follow; unknown stages refused; viewers can't")
+
             # Seven weeks on, 9m's unfinished task is overdue; catch up stays catch up.
             checklist_module._today = lambda: D(2026, 12, 25)
             body = c.get(cl_url, headers=viewer_headers).json()

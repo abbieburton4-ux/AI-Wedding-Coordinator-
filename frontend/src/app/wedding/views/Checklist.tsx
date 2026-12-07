@@ -317,6 +317,7 @@ export function Checklist() {
               canAdd={canEdit && filter === "all"}
               categories={data.categories}
               otherLabel={data.other_label}
+              allGroups={data.groups}
               addCategory={category === "all" || category === OTHER ? null : category}
               run={run}
               request={request}
@@ -538,11 +539,11 @@ type CategoryChoices = { categories: ChecklistCategory[]; otherLabel: string };
 
 function GroupCard({
   base, group, tasks, open, onToggle, dueWith, canEdit, canAdd, categories, otherLabel, addCategory,
-  run, request, busy,
+  allGroups, run, request, busy,
 }: {
   base: string; group: ChecklistGroup; tasks: ChecklistTask[]; open: boolean; onToggle: () => void;
   dueWith: string | null; canEdit: boolean; canAdd: boolean; addCategory: string | null;
-  run: Run; request: Req; busy: boolean;
+  allGroups: ChecklistGroup[]; run: Run; request: Req; busy: boolean;
 } & CategoryChoices) {
   const panelId = useId();
   const overdue = group.tasks.some((t) => t.label === "overdue");
@@ -589,7 +590,8 @@ function GroupCard({
           <ul className="divide-y divide-outline-variant/10">
             {tasks.map((t) => (
               <TaskRow key={t.id} base={base} task={t} canEdit={canEdit} categories={categories}
-                otherLabel={otherLabel} run={run} request={request} busy={busy} />
+                otherLabel={otherLabel} groupKey={group.key} allGroups={allGroups}
+                run={run} request={request} busy={busy} />
             ))}
           </ul>
         )}
@@ -627,23 +629,56 @@ function CategorySelect({
   );
 }
 
+/**
+ * The "When" picker for editing a task (PD-026): every group in order with its due date,
+ * so "Catch up" appears once. Values are group keys.
+ */
+function WhenSelect({
+  id, value, onChange, groups,
+}: { id: string; value: string; onChange: (v: string) => void; groups: ChecklistGroup[] }) {
+  return (
+    <select id={id} value={value} onChange={(e) => onChange(e.target.value)} className={inputClass}>
+      {groups.map((g) => (
+        <option key={g.key} value={g.key}>
+          {g.due_on ? `${g.label} · Due ${formatDay(g.due_on)}` : g.label}
+        </option>
+      ))}
+    </select>
+  );
+}
+
 function TaskRow({
-  base, task, canEdit, categories, otherLabel, run, request, busy,
+  base, task, canEdit, categories, otherLabel, groupKey, allGroups, run, request, busy,
 }: {
-  base: string; task: ChecklistTask; canEdit: boolean; run: Run; request: Req; busy: boolean;
+  base: string; task: ChecklistTask; canEdit: boolean; groupKey: string; allGroups: ChecklistGroup[];
+  run: Run; request: Req; busy: boolean;
 } & CategoryChoices) {
   const [editing, setEditing] = useState(false);
   const [confirm, setConfirm] = useState(false);
   const [title, setTitle] = useState(task.title);
   const [notes, setNotes] = useState(task.notes ?? "");
   const [category, setCategory] = useState(task.category ?? "");
+  const [when, setWhen] = useState(groupKey);
   const id = useId();
   const url = `${base}/tasks/${task.id}`;
+
+  const reset = () => {
+    setTitle(task.title);
+    setNotes(task.notes ?? "");
+    setCategory(task.category ?? "");
+    setWhen(groupKey);
+  };
 
   const save = async (e: FormEvent) => {
     e.preventDefault();
     if (!title.trim()) return;
-    const ok = await run(() => request(url, json("PATCH", { title, notes, category: category || null })));
+    // Only a different group moves the task; leaving "When" alone never does, so a task
+    // in one of Catch up's stages stays where it is.
+    const target = when !== groupKey ? allGroups.find((g) => g.key === when) : undefined;
+    const ok = await run(() => request(url, json("PATCH", {
+      title, notes, category: category || null,
+      ...(target ? { stage: target.add_to_stage } : {}),
+    })));
     if (ok) setEditing(false);
   };
 
@@ -665,14 +700,14 @@ function TaskRow({
           <label htmlFor={`${id}-c`} className="text-xs text-on-surface-variant">Category</label>
           <CategorySelect id={`${id}-c`} value={category} onChange={setCategory} categories={categories}
             otherLabel={otherLabel} />
+          <label htmlFor={`${id}-w`} className="text-xs text-on-surface-variant">When</label>
+          <WhenSelect id={`${id}-w`} value={when} onChange={setWhen} groups={allGroups} />
           <span className="flex items-center gap-3">
             <button type="submit" disabled={busy || !title.trim()} className={primaryButton}>Save</button>
             <button
               type="button"
               onClick={() => {
-                setTitle(task.title);
-                setNotes(task.notes ?? "");
-                setCategory(task.category ?? "");
+                reset();
                 setEditing(false);
               }}
               className={linkButton}
@@ -740,9 +775,7 @@ function TaskRow({
                 <button
                   type="button"
                   onClick={() => {
-                    setTitle(task.title);
-                    setNotes(task.notes ?? "");
-                    setCategory(task.category ?? "");
+                    reset();
                     setEditing(true);
                   }}
                   className={linkButton}
