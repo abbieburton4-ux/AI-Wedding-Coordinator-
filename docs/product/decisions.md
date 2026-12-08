@@ -485,3 +485,17 @@ Settled and proposed product decisions, one entry per decision, newest at the bo
 - (a) **Title required or optional.** *Recommended:* optional, so a quick single payment needs no extra typing. Alternative: required on every new payment. **Answer: optional.**
 **Decision:** points 1–4, with the title optional.
 **Out of scope:** titles on expenses (they already have a line item name).
+
+## PD-026 — Move a checklist task to another month from its edit form
+
+**Date:** 2026-12-07 · **Status:** ratified (by the owner, one of the couple, 2026-12-07: "A")
+**Context:** Backlog B108. The owner, 2026-12-07: "when I am editing an item in the checklist, I want to be able to change the due date and move it to another month instead of copying, manually adding and then deleting the old item". Checked 2026-12-07: editing a task changes only its name, notes and category. A task's due date comes from the stage it sits in (PD-007), counted back from Sat 23 Oct 2027, so today the only way to move one is to re-add it and delete the old one, which loses its tick, notes and category.
+**Options:**
+- **A. Pick a different stage.** The edit form gets a "When" list showing every stage with its due date (for example "10 Months Before · Wed 23 Dec 2026"). Choosing one moves the task there, and it takes that stage's due date. No database change; small build.
+- **B. Pick any exact date.** The task gets its own date and sits in the stage that date falls in. Needs a database change, and a rule for what happens to that date if the wedding date ever changes. Bigger build.
+- **C. Both:** stage list, plus an optional exact date. Biggest build.
+**Recommended: A.** It matches "move it to another month", and the wedding date is final. Tasks that need an exact day (the Wildman BT payments, the guest counts) already carry it in their wording.
+**Settled by the team, reversible (decided-by-agent):** a moved task keeps its name, tick, notes and category, and goes to the bottom of its new stage. A stage already past still works: a task moved there shows "overdue" if not done, as any task there would. Stages folded into "Catch up" appear once as "Catch up". Owners and editors can move tasks; family (viewers) can't. Nothing else changes.
+**Couple's call:** (a) A, B or C? **Answer (2026-12-07): "A".**
+**Decision:** option A, with the team's settled points above.
+**Rejected because:** B and C need a database change and a rule for exact dates if the wedding date moves, for flexibility the couple didn't ask for.
