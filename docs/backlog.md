@@ -89,7 +89,7 @@ Not carried over from the audit, because the restored backend already covers the
 | Closed | Item | Resolved by |
 |---|---|---|
 | 2026-12-08 | **B108** — a checklist task can move to another month from its edit form, keeping its name, tick, notes and category (PD-026) | #147 |
-| 2026-12-11 | **B109** — an "Other" section on the Vendors page, last in the list; empty it shows "Nothing added". The app, not the database, checks the section list (PD-027, option B). Publish pending: one expected DROP (`ck_couple_vendor_section`), approved only with the product lane guiding | #152 |
+| 2026-12-11 | **B109** — an "Other" section on the Vendors page, last in the list; empty it shows "Nothing added". The app, not the database, checks the section list (PD-027, option B). Published 2026-12-11, guided: Replit listed only `ALTER TABLE "couple_vendors" DROP CONSTRAINT "ck_couple_vendor_section";`, the owner approved it, and Other and all vendors showed correctly. Follow-up for the next engineering change near replit.md: replace the [ASSUMPTION] about Replit's wording on the `0016` note with this confirmed line | #152 |
 | 2026-12-11 | **B107 (part)** — the privacy filter catches phone numbers split by slashes or long dashes, or spaced digit by digit; the rarer cases stay open under B107 | #149 |
 | 2026-12-07 | **B106** — the privacy filter catches phone numbers written straight after letters, such as "ph0871234567", without new false alarms on IDs. Follow-up is B107 | #145 |
 | 2026-11-18 | **B103** — all seven AI helpers fill the decision log's token columns from measured counts, blank when unmeasured; one shared change in `run_agent` | #143 |
