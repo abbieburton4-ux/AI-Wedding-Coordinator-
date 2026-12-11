@@ -8,10 +8,9 @@ Convention: also drop a `# TODO(name, YYYY-MM-DD):` comment at the code site for
 
 ## Next up
 
-*Updated 2026-12-07 by the product lane. Re-rank if this date is more than 14 days old.*
+*Updated 2026-12-08 by the product lane. Re-rank if this date is more than 14 days old.*
 
 0. **B32** — two Claude reply bots and an automatic PR review. Owner, 2026-11-05: "yes, turn off the extra reply bot and Turn off the automatic review on every PR". Done 2026-11-05: both workflows are disabled in the Actions tab, at the owner's request. Their files stay in `.github/workflows/`; deleting them needs a session the owner runs.
-1. **B108** — move a checklist task to another month from its edit form (PD-026, ratified: option A). `in review` (#147; merge after #146)
 9. **B107** — rarer phone formats the privacy filter still misses (found in #145). `ready` (low priority; not started, owner 2026-11-18: "nothing to build next")
 2. **B52** — Node 22 merged (#139). `owner step` (on Replit: Pull, `node --version` shows v22, Run shows the sign-in page, then Publish)
 3. **B19** — guest planning: list, food, seating (must-have 3). `on hold` (owner, 2026-11-12: "no need to start on guest planning yet")
@@ -48,7 +47,6 @@ Within each tier, how a must-have gets built is still to be decided. Each one ne
 
 ### Making it fit this wedding
 
-- **B108 — Move a checklist task to another month.** Owner, 2026-12-07: editing a task can't change its due date, so moving it means copying, re-adding and deleting, which loses its tick, notes and category. *Fix:* a "When" choice on the edit form (PD-026; option A is a stage list, no database change). *Depends on:* nothing; PD-026 ratified 2026-12-07 (option A).
 - **B55 — Questions for Wildman BT before signing.** From the product lane's review of the draft contract (2026-11-09; facts in `wedding.md`). The deposit ($6,000, non-refundable) is due Wed 11 Nov 2026, and once signed the date can't move except for events like storms or a pandemic, and then only once. Questions, most urgent first: (1) hold the date a few more days while we review? (2) a full refund if Wildman BT cancels, closes or can't host, in writing; (3) add the groom as a second Contracting Party (only the owner is named, so only she is liable); (4) pay by check to avoid the 3% card fee; (5) how many extra valet attendants for 220 guests, and the cost (60 cars included); (6) chuppah set-up and attaching to the beams or floor; (7) how the ceremony-to-reception flip works and whether it counts toward the 7 live hours; (8) rehearsal time and wedding-suite access; (9) is event insurance required, and how much; (10) opt out of the venue's photos, or no guests' faces; (11) how security deposit deductions are decided, with a walkthrough before and after; (12) bringing our own alcohol through an approved caterer, and any fees. Also for later: whether to buy the $1,500 day-of coordinator package; the contract asks for a named day-of contact either way. *Fix:* the couple send the questions (people send, never the app: rule 1). *Depends on:* the owner.
 
 - **B11 — Ireland-only catalogue, but the wedding is in the US.** The regions (`utils/constants.py`), EUR and the vendor catalogue (`seed_data_real.py`) are all Irish. `wedding.md` now puts the wedding in Chicago, IL, United States (owner, 2026-11-04), so none of the 25 venues or 26 suppliers, and none of the regions, apply. The intake planner's budget logic assumes Irish pricing. *Why it matters:* venue and supplier matching can't recommend anything usable for this wedding. If it ran as it is, it would suggest Irish vendors. *Fix:* engineering change to raise, approach not yet decided. Covers regions, catalogue (cited Chicago-area vendors via `add-vendors`), and currency. The app currently assumes EUR everywhere, but the couple want amounts in US dollars (`wedding.md`, owner, 2026-11-04). Any new money fields use integer cents or `Decimal` (AGENTS.md rule 4). The couple prefer Chicago vendors, and don't want euro quotes converted (owner, 2026-11-05: "no need for the conversion as chicago vendors would be preferred"). *Depends on:* a product decision on how to handle the catalogue, to be proposed. The venue status (shortlist being visited, not booked) suggests Chicago suppliers matter more than venues. *Ranking:* the currency part ranks with B23 (budgeting is must-have 1). The catalogue part ranks below the must-haves. *Follow-up from #39 (B51):* the AI budget check is built on Irish euro prices, so it's switched off for this wedding until it has US price rules. *Note (#83, B74):* if the supplier matcher comes back, it should use the couple\'s Food & Drink target rather than a share of the total.
@@ -90,6 +88,7 @@ Not carried over from the audit, because the restored backend already covers the
 
 | Closed | Item | Resolved by |
 |---|---|---|
+| 2026-12-08 | **B108** — a checklist task can move to another month from its edit form, keeping its name, tick, notes and category (PD-026) | #147 |
 | 2026-12-07 | **B106** — the privacy filter catches phone numbers written straight after letters, such as "ph0871234567", without new false alarms on IDs. Follow-up is B107 | #145 |
 | 2026-11-18 | **B103** — all seven AI helpers fill the decision log's token columns from measured counts, blank when unmeasured; one shared change in `run_agent` | #143 |
 | 2026-11-18 | **B105** — the privacy filter no longer blanks parts of uuid IDs; every phone format caught before is still caught (1,598 cases). Follow-up is B106 | #142 |
