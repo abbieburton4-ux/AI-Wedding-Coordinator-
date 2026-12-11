@@ -11,11 +11,11 @@ is, after the couple have checked the cleaned text (PD-008).
 """
 import datetime
 import re
-from typing import Dict, Iterable, List, Literal, Optional
+from typing import Annotated, Dict, Iterable, List, Literal, Optional
 from urllib.parse import urlsplit
 
 from fastapi import APIRouter, Depends, HTTPException, Response, status
-from pydantic import BaseModel, Field
+from pydantic import AfterValidator, BaseModel, Field
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlmodel import select
 
@@ -25,7 +25,8 @@ from app.api.v1.endpoints.auth import get_current_user
 from app.api.v1.review import MAX_PROMPT_CHARS, needs_review
 from app.config import settings
 from app.db.models import (
-    NOT_SELECTED, BudgetCost, CoupleVendor, CoupleVendorQuote, User, VENDOR_SECTIONS, utcnow,
+    NOT_SELECTED, OPTIONAL_VENDOR_SECTIONS, BudgetCost, CoupleVendor, CoupleVendorQuote, User,
+    VENDOR_SECTIONS, utcnow,
 )
 from app.db.session import get_db
 from app.utils.tasks import enqueue_agent_task
@@ -38,14 +39,24 @@ EMAIL_MAX = 254
 PHONE_MAX = 40
 NOTES_MAX = 2000
 
-Section = Literal["venue", "food_drink", "flowers_decoration", "photo_video",
-                  "entertainment", "hair_makeup", "transportation"]
+
+def _known_section(value: str) -> str:
+    # The only check on a vendor's section: the database has none since 0016 (PD-027).
+    if value not in VENDOR_SECTIONS:
+        raise ValueError("That section isn't on the Vendors page")
+    return value
+
+
+Section = Annotated[str, AfterValidator(_known_section)]
+
 Status = Literal["looking", "contacted", "booked", "not_selected"]
 
-# A section's status is its furthest vendor's; "todo" when none is still in play.
+# A section's status is its furthest vendor's; "todo" when none is still in play, and
+# "empty" for an optional section (Other, PD-027) with no vendors at all.
 STATUS_RANK = {"looking": 0, "contacted": 1, "booked": 2}
 TODO = "todo"
-SectionStatus = Literal["looking", "contacted", "booked", "todo"]
+EMPTY = "empty"
+SectionStatus = Literal["looking", "contacted", "booked", "todo", "empty"]
 
 # No ? & = # % / either, so a saved address can't carry a mailto subject or body.
 EMAIL_RE = re.compile(r"^[^@\s<>()\[\],;:\"?&=#%/]+@[^@\s<>()\[\],;:\"?&=#%/]+\.[^@\s<>()\[\],;:\".?&=#%/]+$")
@@ -116,7 +127,7 @@ class VendorOut(BaseModel):
 class VendorsOut(BaseModel):
     sections: List[str]
     vendors: List[VendorOut]
-    # Each section's status for the summary: looking, contacted, booked or todo.
+    # Each section's status for the summary: looking, contacted, booked, todo or empty.
     section_status: Dict[str, SectionStatus]
 
 
@@ -195,8 +206,13 @@ def set_status(row: CoupleVendor, value: str) -> None:
         row.status, row.not_selected = value, False
 
 
-def section_status(statuses: Iterable[str]) -> str:
-    """Ruled-out vendors don't count: a section with only those still needs a vendor."""
+def section_status(statuses: Iterable[str], optional: bool = False) -> str:
+    """Ruled-out vendors don't count: a section with only those still needs a vendor.
+
+    An optional section with no vendors at all is "empty" rather than "todo" (PD-027)."""
+    statuses = list(statuses)
+    if optional and not statuses:
+        return EMPTY
     in_play = [s for s in statuses if s in STATUS_RANK]
     return max(in_play, key=STATUS_RANK.__getitem__) if in_play else TODO
 
@@ -257,8 +273,10 @@ async def list_vendors(
     return VendorsOut(
         sections=list(VENDOR_SECTIONS),
         vendors=[_out(r, latest.get(r.id)) for r in rows],
-        section_status={sec: section_status(r.shown_status for r in rows if r.section == sec)
-                        for sec in VENDOR_SECTIONS},
+        section_status={
+            sec: section_status((r.shown_status for r in rows if r.section == sec),
+                                optional=sec in OPTIONAL_VENDOR_SECTIONS)
+            for sec in VENDOR_SECTIONS},
     )
 
 
