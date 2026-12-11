@@ -12,7 +12,7 @@ Convention: also drop a `# TODO(name, YYYY-MM-DD):` comment at the code site for
 
 0. **B32** — two Claude reply bots and an automatic PR review. Owner, 2026-11-05: "yes, turn off the extra reply bot and Turn off the automatic review on every PR". Done 2026-11-05: both workflows are disabled in the Actions tab, at the owner's request. Their files stay in `.github/workflows/`; deleting them needs a session the owner runs.
 1. **B109** — an "Other" section on the Vendors page (PD-027, ratified). `ready` (handed to the engineer 2026-12-11)
-9. **B107** — rarer phone formats the privacy filter still misses (found in #145). `ready` (low priority; not started, owner 2026-11-18: "nothing to build next")
+9. **B107** — rarer phone formats the privacy filter still misses. `ready` (low priority; part done in #149: slashes, en dashes and digits spaced one by one are caught. Still open: underscore-joined numbers, numbers with no leading 0 or +, the stray bracket in "Phone([phone]". These risk false alarms on IDs and ZIP codes)
 2. **B52** — Node 22 merged (#139). `owner step` (on Replit: Pull, `node --version` shows v22, Run shows the sign-in page, then Publish)
 3. **B19** — guest planning: list, food, seating (must-have 3). `on hold` (owner, 2026-11-12: "no need to start on guest planning yet")
 4. **B89** — send the budget straight to Google Sheets (PD-019 option C). `on hold` (owner: "maybe c later"; needs its own PD)
@@ -91,6 +91,7 @@ Not carried over from the audit, because the restored backend already covers the
 | Closed | Item | Resolved by |
 |---|---|---|
 | 2026-12-08 | **B108** — a checklist task can move to another month from its edit form, keeping its name, tick, notes and category (PD-026) | #147 |
+| 2026-12-11 | **B107 (part)** — the privacy filter catches phone numbers split by slashes or long dashes, or spaced digit by digit; the rarer cases stay open under B107 | #149 |
 | 2026-12-07 | **B106** — the privacy filter catches phone numbers written straight after letters, such as "ph0871234567", without new false alarms on IDs. Follow-up is B107 | #145 |
 | 2026-11-18 | **B103** — all seven AI helpers fill the decision log's token columns from measured counts, blank when unmeasured; one shared change in `run_agent` | #143 |
 | 2026-11-18 | **B105** — the privacy filter no longer blanks parts of uuid IDs; every phone format caught before is still caught (1,598 cases). Follow-up is B106 | #142 |
