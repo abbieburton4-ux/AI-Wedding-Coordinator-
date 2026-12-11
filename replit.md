@@ -321,7 +321,7 @@ publish should list **no** database changes.
      above names (`ck_couple_vendor_section`): step 2 won't make it go away, and
      it's approved only with the product lane guiding you, never alone.
    - **Stop and tell the team** if anything else appears, or still appears: any
-     line with **DROP** or **RENAME**, any `ALTER COLUMN`, a question asking
+     line with **DROP** (other than the guided `0016` one) or **RENAME**, any `ALTER COLUMN`, a question asking
      whether something was renamed, a question about a unique constraint offering
      to remove rows, a change that isn't on the list, or **Migrations failed
      validation**. Choose **Cancel**. Never choose **Copy your development

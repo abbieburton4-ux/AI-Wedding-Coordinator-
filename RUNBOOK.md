@@ -26,7 +26,9 @@ changes production, unless the workspace last recorded its database at the
 latest migration (`backend/publish_guard.py`).
 Never approve a DROP on the publish screen. Replit offers no way to skip its own
 schema step, so additions listed in replit.md for the release may be approved;
-migrations after `0006` cope with that (B60). Full configuration, publishing steps
+migrations after `0006` cope with that (B60). The one exception is the single DROP that
+replit.md's `0016` entry names (B109), approved only with the product lane guiding.
+Full configuration, publishing steps
 and verification are in [replit.md](replit.md).
 
 The following demo command is retained for disposable data only, without Firebase:

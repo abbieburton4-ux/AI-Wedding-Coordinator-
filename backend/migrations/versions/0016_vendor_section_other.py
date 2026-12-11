@@ -42,8 +42,8 @@ def downgrade() -> None:
         f"SELECT COUNT(*) FROM couple_vendors WHERE section NOT IN ({allowed})")).scalar()
     if outside:
         raise RuntimeError(
-            f"{outside} vendor(s) are in the Other section (or another section the old "
-            "check doesn't allow). Downgrading would have to move or delete them; that's "
+            f"{outside} vendor(s) are in a section the old check doesn't allow, such as "
+            "the Other section. Downgrading would have to move or delete them; that's "
             "the couple's call, so this stops. Ask the team.")
     safe.create_check_constraint('ck_couple_vendor_section', 'couple_vendors',
                                  f"section IN ({allowed})")
