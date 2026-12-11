@@ -499,3 +499,16 @@ Settled and proposed product decisions, one entry per decision, newest at the bo
 **Couple's call:** (a) A, B or C? **Answer (2026-12-07): "A".**
 **Decision:** option A, with the team's settled points above.
 **Rejected because:** B and C need a database change and a rule for exact dates if the wedding date moves, for flexibility the couple didn't ask for.
+
+## PD-027 — An "Other" section on the Vendors page
+
+**Date:** 2026-12-11 · **Status:** ratified (by the owner, one of the couple, 2026-12-11: "I want to add another vendor category called other")
+**Context:** Backlog B109. The Vendors page has seven fixed sections (PD-012): Venue, Food & drink, Flowers & decoration, Photographer & videographer, Entertainment, Hair & makeup, Transportation. A vendor that fits none of them (for example an officiant, rentals or a stationer) has nowhere to go.
+**Decision:** add an eighth section, **Other**.
+**Settled by the team, reversible (decided-by-agent):**
+1. Other comes last, after Transportation, in the page, the "Where each section stands" summary and anywhere else the sections are listed.
+2. It works like every other section: the same vendor fields, the four statuses and colours, folding, Expand all / Collapse all, and Not selected vendors folded at the bottom (PD-012, PD-022). Owners and editors add, edit and remove; family (viewers) only see.
+3. In the summary, an empty Other shows **"Nothing added"** in a quiet style, not "Still to do", because not every wedding needs a vendor there. Once it has vendors, it follows the same status rule as the other sections.
+4. On the Budget page, a vendor in Other can be linked to an expense like any other vendor, and shows as "(Other)" in the vendor list.
+5. Nothing existing is renamed, moved or deleted. The allowed sections are stored in the database, so this needs a small database change that only adds "Other"; the next publish adds it with nothing removed.
+**Out of scope:** letting the couple create, rename or delete their own sections. If one vendor type keeps landing in Other, it can get its own section later.
