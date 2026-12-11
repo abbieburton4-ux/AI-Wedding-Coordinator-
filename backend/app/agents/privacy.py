@@ -44,18 +44,22 @@ EMAIL_RE = re.compile(r"(?<![\w.+'-])[\w.+'-]+@[\w-]+(?:\.[\w-]+)+")
 # International (+353 87 ...), trunk-prefixed (087 ..., (01) ...), US-style
 # (555-123-4567) and bare 10-digit US numbers. Prices and dates survive.
 PHONE_RE = re.compile(
-    r"(?:\+|\(?\b0)\d[\d\s().-]{6,}\d"
-    r"|\(?\b\d{3}\)?[\s.-]\d{3}[\s.-]\d{4}\b"
+    r"(?:\+|\(?\b0)\d[\d\s().\u2013\u2014-]{6,}\d"
+    r"|\(?\b\d{3}\)?[\s./\u2013\u2014-]\d{3}[\s./\u2013\u2014-]\d{4}\b"
     r"|\b[2-9]\d{9}\b"
 )
 # The same shapes where a letter, not only a space or symbol, may touch the number
 # ("ph0871234567", "call3125550123", "Phone(312)555-0123", "3125550123ext", B106).
 # Applied after PHONE_RE, so whatever that catches is caught exactly as before. A digit
-# or "_" still bounds a number, so "IMG_20271023_093012345" keeps its time.
+# or "_" still bounds a number, so "IMG_20271023_093012345" keeps its time. Nine or more
+# single digits spaced one by one are removed too (B107), even as part of a longer run:
+# erring towards removal is the safe side for a privacy filter.
 GLUED_PHONE_RE = re.compile(
-    r"(?:\+|\(?(?<![\d_])0)\d[\d\s().-]{6,}\d"
-    r"|\(?(?<![\d_])\d{3}(?:\)[\s.-]?|[\s.-])\d{3}[\s.-]\d{4}(?![\d_])"
+    r"(?:\+|\(?(?<![\d_])0)\d[\d\s().\u2013\u2014-]{6,}\d"
+    r"|\(?(?<![\d_])\d{3}(?:\)[\s./\u2013\u2014-]?|[\s./\u2013\u2014-])\d{3}"
+    r"[\s./\u2013\u2014-]\d{4}(?![\d_])"
     r"|(?<![\d_])[2-9]\d{9}(?![\d_])"
+    r"|(?<![\d_])\d(?: \d){8,}(?![\d_])"
 )
 GENERIC_PHONE_RES = (PHONE_RE, GLUED_PHONE_RE)
 MIN_PHONE_DIGITS = 9
