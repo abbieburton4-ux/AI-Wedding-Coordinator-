@@ -3079,7 +3079,7 @@ def test_api_suite():
 
         print("7f. Verifying the couple's own vendors (PD-012, B62)...")
         from app.api.v1.endpoints import vendors as vendors_module
-        from app.db.models import CoupleVendor, CoupleVendorQuote
+        from app.db.models import CoupleVendor, CoupleVendorQuote, VENDOR_SECTIONS
 
         v_url = f"/api/v1/weddings/{wedding_id}/vendors"
         res = c.get(v_url, headers=viewer_headers)
@@ -3259,11 +3259,17 @@ def test_api_suite():
                       headers=headers)
         assert res.status_code == 200 and (res.json()["section"], res.json()["status"]) == (
             "other", "contacted"), "owners move a vendor into Other"
+        # The API is the only check on sections now (no database check since 0016).
         for bad in ("others", "Other", "officiant", ""):
-            assert c.post(v_url, json={"section": bad, "name": "X"},
-                          headers=editor_headers).status_code == 422, bad
-            assert c.patch(f"{v_url}/{other_id}", json={"section": bad},
-                           headers=editor_headers).status_code == 422, bad
+            res = c.post(v_url, json={"section": bad, "name": "X"}, headers=editor_headers)
+            assert res.status_code == 422 and "isn't on the Vendors page" in res.text, res.text
+            res = c.patch(f"{v_url}/{other_id}", json={"section": bad}, headers=editor_headers)
+            assert res.status_code == 422 and "isn't on the Vendors page" in res.text, res.text
+        with Session(sync_engine) as s:
+            assert s.get(CoupleVendor, other_id).section == "other", \
+                "a refused move changes nothing"
+            assert not s.exec(sync_select(CoupleVendor).where(
+                CoupleVendor.section.notin_(VENDOR_SECTIONS))).all(), "no unknown section saved"
         assert c.delete(f"{v_url}/{other_id}", headers=viewer_headers).status_code == 403
         assert c.delete(f"{v_url}/{other_id}", headers=editor_headers).status_code == 204
         assert c.get(v_url, headers=viewer_headers).json()["section_status"]["other"] \

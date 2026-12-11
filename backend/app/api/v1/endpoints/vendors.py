@@ -11,11 +11,11 @@ is, after the couple have checked the cleaned text (PD-008).
 """
 import datetime
 import re
-from typing import Dict, Iterable, List, Literal, Optional
+from typing import Annotated, Dict, Iterable, List, Literal, Optional
 from urllib.parse import urlsplit
 
 from fastapi import APIRouter, Depends, HTTPException, Response, status
-from pydantic import BaseModel, Field
+from pydantic import AfterValidator, BaseModel, Field
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlmodel import select
 
@@ -39,8 +39,16 @@ EMAIL_MAX = 254
 PHONE_MAX = 40
 NOTES_MAX = 2000
 
-Section = Literal["venue", "food_drink", "flowers_decoration", "photo_video",
-                  "entertainment", "hair_makeup", "transportation", "other"]
+
+def _known_section(value: str) -> str:
+    # The only check on a vendor's section: the database has none since 0016 (PD-027).
+    if value not in VENDOR_SECTIONS:
+        raise ValueError("That section isn't on the Vendors page")
+    return value
+
+
+Section = Annotated[str, AfterValidator(_known_section)]
+
 Status = Literal["looking", "contacted", "booked", "not_selected"]
 
 # A section's status is its furthest vendor's; "todo" when none is still in play, and

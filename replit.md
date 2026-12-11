@@ -272,19 +272,23 @@ publish should list **no** database changes.
   `ALTER COLUMN`, no new constraint and no new table. Every payment already entered
   keeps its type, amount, dates and paid tick, and starts with no title.
   Seen on Replit's screen on 2026-11-18 (B90): only `ADD COLUMN "title"`.
-- `0016` (B109, an "Other" vendor section): the rule for which sections a vendor
-  may be in also allows `other`. **Don't publish this one on your own.** Publish
-  will probably list two lines on `couple_vendors`:
-  `DROP CONSTRAINT ck_couple_vendor_section` and then
-  `ADD CONSTRAINT ck_couple_vendor_section CHECK (section IN (..., 'other'))`.
-  The DROP removes only the old rule, not any vendor, but the rule above still
-  holds: choose **Cancel** and ask the team to read the SQL with you before
-  approving. There should be nothing else: no `DROP TABLE`, no `DROP COLUMN`, no
-  `ALTER COLUMN` and no new table. If Publish lists nothing for it, that's fine
-  too; the published app makes the change when it starts. Every vendor keeps its
-  section, status and details.
-  [ASSUMPTION] Whether Replit's screen shows a changed check at all hasn't been
-  seen; this is what Alembic's PostgreSQL SQL looks like.
+- `0016` (B109, an "Other" vendor section, PD-027): **this release's one expected
+  DROP.** Publish should list exactly one line, on `couple_vendors`:
+  `DROP CONSTRAINT ck_couple_vendor_section` (it may read
+  `ALTER TABLE "couple_vendors" DROP CONSTRAINT "ck_couple_vendor_section";`).
+  It removes only the database's rule about which sections a vendor may be in;
+  the app checks that list from now on, so a future section won't need a DROP
+  again. It deletes no vendor and no data, and every vendor keeps its section,
+  status and details. Nothing is added in its place: no `ADD CONSTRAINT`.
+  **Don't publish this one on your own.** The owner decided to approve this one
+  DROP, knowingly, with the product lane guiding the publish, and then to check
+  the Vendors page straight away. Approve only if it's the only DROP and it names
+  `ck_couple_vendor_section` exactly. **Anything else marked DROP** (a
+  `DROP TABLE`, a `DROP COLUMN`, another constraint), any `ALTER COLUMN` or
+  anything not on this list: choose **Cancel** and stop. If Publish lists nothing
+  for it, that's fine too; the published app drops the rule when it starts.
+  [ASSUMPTION] Replit's exact wording for a dropped check hasn't been seen; this
+  is what Alembic's PostgreSQL SQL looks like.
 
 **When you publish** (plain steps for the owner):
 
@@ -313,7 +317,9 @@ publish should list **no** database changes.
      Choose **Approve and publish**. The published app then finishes the job when
      it starts.
    - If any line says **DROP**, choose **Cancel** (don't approve). Do step 2,
-     then press Publish again.
+     then press Publish again. The one exception is the single DROP that `0016`
+     above names (`ck_couple_vendor_section`): step 2 won't make it go away, and
+     it's approved only with the product lane guiding you, never alone.
    - **Stop and tell the team** if anything else appears, or still appears: any
      line with **DROP** or **RENAME**, any `ALTER COLUMN`, a question asking
      whether something was renamed, a question about a unique constraint offering

@@ -527,6 +527,37 @@ def check_publish_safety(real_head: str, new_revisions: list) -> None:
         f"an existing payment keeps its type, amount and tick, with no title: {pays}"
     assert all(r[4] is None for r in pays), f"no payment gets a title: {pays}"
 
+    print("6a9. Real migrations: 0015 already published, then 0016 on its own (B109)...")
+    dev16, prod15 = url("dev16"), url("prod15")
+    command.upgrade(config_for(dev16), "0016")
+    command.upgrade(config_for(prod15), LAST_UNGUARDED)
+    seed_wedding(prod15)
+    command.upgrade(config_for(prod15), "0015")
+    with create_engine(prod15).begin() as conn:
+        conn.execute(text(
+            "INSERT INTO couple_vendors (id, wedding_id, section, name, status, not_selected, "
+            "created_at, updated_at) VALUES ('cv1', 'w1', 'venue', 'Sample Hall', 'booked', "
+            "0, '2026-01-01', '2026-01-01')"))
+    vendors_sql = text("SELECT * FROM couple_vendors ORDER BY id")
+    with create_engine(prod15).connect() as conn:
+        vendors_before = [tuple(r) for r in conn.execute(vendors_sql)]
+    added = publish_like_replit(dev16, prod15)
+    assert added == [], f"0016 adds nothing: {added}"
+    # The one DROP replit.md names for this release, approved as Publish would run it.
+    with create_engine(prod15).begin() as conn:
+        with Operations(MigrationContext.configure(conn)).batch_alter_table(
+                "couple_vendors") as b:
+            b.drop_constraint("ck_couple_vendor_section", type_="check")
+    command.upgrade(config_for(prod15), "head")
+    with create_engine(prod15).connect() as conn:
+        diff = compare_metadata(MigrationContext.configure(conn), SQLModel.metadata)
+        checks = sorted(ck["name"] for ck in inspect(conn).get_check_constraints(
+            "couple_vendors"))
+        vendors_after = [tuple(r) for r in conn.execute(vendors_sql)]
+    assert not diff, diff
+    assert checks == ["ck_couple_vendor_status"], checks
+    assert vendors_after == vendors_before, "every vendor keeps its section and status"
+
     fixture_dir = os.path.join(work, "fixture_versions")
     os.makedirs(fixture_dir)
     with open(os.path.join(fixture_dir, "zz_fixture.py"), "w") as fh:
@@ -1048,7 +1079,7 @@ def main() -> None:
         conn.execute(text("DELETE FROM checklist_tasks"))
         conn.execute(text("DELETE FROM weddings WHERE id = 'w8'"))
 
-    print("3m. Checking that 0016 adds the Other vendor section and changes no vendor...")
+    print("3m. Checking that 0016 drops only the vendor-section check and changes no vendor...")
     command.downgrade(cfg, "0015")
     insert_vendor = text(
         "INSERT INTO couple_vendors (id, wedding_id, section, name, status, not_selected, "
@@ -1059,9 +1090,17 @@ def main() -> None:
         try:
             with engine.begin() as conn:
                 conn.execute(insert_vendor, {"id": "cv_bad", "sec": sec, "st": st})
+            with engine.begin() as conn:
+                conn.execute(text("DELETE FROM couple_vendors WHERE id = 'cv_bad'"))
             return False
         except sa.exc.IntegrityError:
             return True
+
+    def vendor_checks() -> list:
+        with engine.connect() as conn:
+            return sorted(ck["name"] for ck in inspect(conn).get_check_constraints(
+                "couple_vendors"))
+    assert vendor_checks() == ["ck_couple_vendor_section", "ck_couple_vendor_status"]
     assert refused("other"), "before 0016 the database refuses the Other section"
     with engine.begin() as conn:
         for vid, sec, st in (("cv_a", "transportation", "booked"), ("cv_b", "venue", "looking")):
@@ -1070,15 +1109,16 @@ def main() -> None:
     with engine.connect() as conn:
         before = [tuple(r) for r in conn.execute(vendors_sql)]
     command.upgrade(cfg, "head")
+    assert vendor_checks() == ["ck_couple_vendor_status"], \
+        f"0016 drops the section check and adds none in its place: {vendor_checks()}"
     with engine.begin() as conn:
         assert [tuple(r) for r in conn.execute(vendors_sql)] == before, "vendors unchanged"
         conn.execute(insert_vendor, {"id": "cv_other", "sec": "other", "st": "contacted"})
-    assert refused("officiant"), "a section that isn't on the list is still refused"
-    assert refused("other", "maybe"), "the status check survives the section check's swap"
-    # Publish got there first: the wider check is already in place when 0016 runs.
+    assert refused("other", "maybe"), "the status check survives the section check's drop"
+    # Publish got there first: the check is already gone when 0016 runs.
     command.stamp(cfg, "0015")
     command.upgrade(cfg, "head")
-    assert refused("officiant") and refused("other", "maybe"), "both checks still hold"
+    assert vendor_checks() == ["ck_couple_vendor_status"], vendor_checks()
     with engine.connect() as conn:
         kept = [tuple(r) for r in conn.execute(vendors_sql)]
     assert len(kept) == 3 and kept[:2] == before, kept
@@ -1087,10 +1127,18 @@ def main() -> None:
         raise AssertionError("downgrading with a vendor in Other must stop")
     except RuntimeError as exc:
         assert "Other section" in str(exc), exc
+    with engine.connect() as conn:
+        assert [tuple(r) for r in conn.execute(vendors_sql)] == kept, "a stopped downgrade " \
+            "changes no vendor"
+    with engine.begin() as conn:
+        conn.execute(text("DELETE FROM couple_vendors WHERE id = 'cv_other'"))
+    command.downgrade(cfg, "0015")
+    assert vendor_checks() == ["ck_couple_vendor_section", "ck_couple_vendor_status"]
+    assert refused("other"), "after a downgrade, Other is refused again"
+    with engine.connect() as conn:
+        assert [tuple(r) for r in conn.execute(vendors_sql)] == before, "downgrade keeps vendors"
     with engine.begin() as conn:
         conn.execute(text("DELETE FROM couple_vendors WHERE id LIKE 'cv_%'"))
-    command.downgrade(cfg, "0015")
-    assert refused("other"), "after a downgrade, Other is refused again"
     command.upgrade(cfg, "head")
 
     print("4. Downgrading to the start and back up again...")
