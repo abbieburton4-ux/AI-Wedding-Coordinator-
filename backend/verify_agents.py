@@ -1306,6 +1306,20 @@ async def run_async_verification():
     print(f"   * {len(phone_formats)} phone formats glued to letters in "
           f"{len(glued_settings)} ways, each caught (and left alone when generic=False)")
 
+    # B107: slashes and en/em dashes as separators, and digits spaced one by one.
+    for text, cleaned in [
+        ("call 312/555/0123", "call [phone]"), ("087/123/4567", "[phone]"),
+        ("312\u2013555\u20130123", "[phone]"), ("+353\u201387\u2013123\u20134567", "[phone]"),
+        ("ring 0 8 7 1 2 3 4 5 6 7 now", "ring [phone] now"),
+        ("3 1 2 5 5 5 0 1 2 3", "[phone]"),
+    ]:
+        assert privacy.redact(text, no_terms) == cleaned, (text, privacy.redact(text, no_terms))
+        assert privacy.find_personal(text, no_terms) == ["phone"], text
+    for text in ["10/12/2027 and 11/12/2027", "Table 1 2 3 4 5", "1 2 3 4 5 6 7 8",
+                 "2027/10/23", "12/10/27"]:
+        assert privacy.redact(text, no_terms) == text, (text, privacy.redact(text, no_terms))
+    print("   * B107: slash and en-dash separators and spaced-out digits are caught")
+
     for text in ["$12,500.00", "€12,500.00", "EUR12500.00", "2027-10-23", "23/10/2027",
                  "2027-10-23T14:30:00Z", "2027-10-23T09:30:00.123456+00:00",
                  "20271023T093000Z", "Fri 2027-10-22T18:00", "ZIP 60601", "IL60601",
