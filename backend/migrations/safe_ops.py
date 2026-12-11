@@ -197,6 +197,21 @@ def create_check_constraint(name: str, table: str, condition) -> None:
         batch_op.create_check_constraint(name, condition)
 
 
+def replace_check_constraint(name: str, table: str, condition) -> None:
+    """Give a named check constraint a new condition, for example to allow one more value.
+
+    The existence checks can't see a constraint's condition, so this always drops (if
+    present) and recreates it, which is harmless when Publish already made the same
+    change. Publish lists it as DROP CONSTRAINT then ADD CONSTRAINT, and the owner is
+    told never to approve a DROP alone (replit.md): prefer a new column where one will do.
+    """
+    _require_name(name, "A check constraint")
+    with op.batch_alter_table(table) as batch_op:
+        if name in _constraint_names(table):
+            batch_op.drop_constraint(name, type_="check")
+        batch_op.create_check_constraint(name, condition)
+
+
 def alter_column(table: str, column: str, **kw) -> None:
     """`alter_column` for type, nullability or default. Setting the same value twice is
     harmless, so it always runs. Renames are refused (see the module docstring)."""

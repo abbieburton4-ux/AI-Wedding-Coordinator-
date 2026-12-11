@@ -653,11 +653,14 @@ class ChecklistTask(SQLModel, table=True):
 
 # --- The couple's own vendors (PD-012, B62). ---
 
-# The Vendors screen's sections, in the order it shows them.
+# The Vendors screen's sections, in the order it shows them. "other" (PD-027) is for a
+# vendor that fits none of the rest, so it comes last.
 VENDOR_SECTIONS = (
     "venue", "food_drink", "flowers_decoration", "photo_video", "entertainment",
-    "hair_makeup", "transportation",
+    "hair_makeup", "transportation", "other",
 )
+# Sections a wedding may well leave empty: while empty, they aren't "still to do".
+OPTIONAL_VENDOR_SECTIONS = ("other",)
 # Set only by the couple; no agent ever changes it (rule 4).
 VENDOR_STATUSES = ("looking", "contacted", "booked")
 # The fourth status the couple see, "Not selected" (PD-012 follow-up 2), is the
@@ -676,7 +679,7 @@ class CoupleVendor(SQLModel, table=True):
     __table_args__ = (
         CheckConstraint(
             "section IN ('venue', 'food_drink', 'flowers_decoration', 'photo_video', "
-            "'entertainment', 'hair_makeup', 'transportation')",
+            "'entertainment', 'hair_makeup', 'transportation', 'other')",
             name="ck_couple_vendor_section",
         ),
         CheckConstraint(

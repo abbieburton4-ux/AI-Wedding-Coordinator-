@@ -272,6 +272,19 @@ publish should list **no** database changes.
   `ALTER COLUMN`, no new constraint and no new table. Every payment already entered
   keeps its type, amount, dates and paid tick, and starts with no title.
   Seen on Replit's screen on 2026-11-18 (B90): only `ADD COLUMN "title"`.
+- `0016` (B109, an "Other" vendor section): the rule for which sections a vendor
+  may be in also allows `other`. **Don't publish this one on your own.** Publish
+  will probably list two lines on `couple_vendors`:
+  `DROP CONSTRAINT ck_couple_vendor_section` and then
+  `ADD CONSTRAINT ck_couple_vendor_section CHECK (section IN (..., 'other'))`.
+  The DROP removes only the old rule, not any vendor, but the rule above still
+  holds: choose **Cancel** and ask the team to read the SQL with you before
+  approving. There should be nothing else: no `DROP TABLE`, no `DROP COLUMN`, no
+  `ALTER COLUMN` and no new table. If Publish lists nothing for it, that's fine
+  too; the published app makes the change when it starts. Every vendor keeps its
+  section, status and details.
+  [ASSUMPTION] Whether Replit's screen shows a changed check at all hasn't been
+  seen; this is what Alembic's PostgreSQL SQL looks like.
 
 **When you publish** (plain steps for the owner):
 

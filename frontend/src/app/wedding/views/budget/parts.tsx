@@ -601,6 +601,7 @@ const SECTION_LABEL: Record<string, string> = {
   entertainment: "Entertainment",
   hair_makeup: "Hair & makeup",
   transportation: "Transportation",
+  other: "Other",
 };
 
 function VendorSelect({ id, vendors, value, onChange }: { id: string; vendors: VendorRef[]; value: string; onChange: (v: string) => void }) {

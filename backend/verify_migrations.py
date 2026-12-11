@@ -1048,6 +1048,51 @@ def main() -> None:
         conn.execute(text("DELETE FROM checklist_tasks"))
         conn.execute(text("DELETE FROM weddings WHERE id = 'w8'"))
 
+    print("3m. Checking that 0016 adds the Other vendor section and changes no vendor...")
+    command.downgrade(cfg, "0015")
+    insert_vendor = text(
+        "INSERT INTO couple_vendors (id, wedding_id, section, name, status, not_selected, "
+        "created_at, updated_at) VALUES (:id, 'w1', :sec, 'Placeholder vendor', :st, 0, "
+        "'2026-01-01', '2026-01-01')")
+
+    def refused(sec: str, st: str = "looking") -> bool:
+        try:
+            with engine.begin() as conn:
+                conn.execute(insert_vendor, {"id": "cv_bad", "sec": sec, "st": st})
+            return False
+        except sa.exc.IntegrityError:
+            return True
+    assert refused("other"), "before 0016 the database refuses the Other section"
+    with engine.begin() as conn:
+        for vid, sec, st in (("cv_a", "transportation", "booked"), ("cv_b", "venue", "looking")):
+            conn.execute(insert_vendor, {"id": vid, "sec": sec, "st": st})
+    vendors_sql = text("SELECT * FROM couple_vendors WHERE id LIKE 'cv_%' ORDER BY id")
+    with engine.connect() as conn:
+        before = [tuple(r) for r in conn.execute(vendors_sql)]
+    command.upgrade(cfg, "head")
+    with engine.begin() as conn:
+        assert [tuple(r) for r in conn.execute(vendors_sql)] == before, "vendors unchanged"
+        conn.execute(insert_vendor, {"id": "cv_other", "sec": "other", "st": "contacted"})
+    assert refused("officiant"), "a section that isn't on the list is still refused"
+    assert refused("other", "maybe"), "the status check survives the section check's swap"
+    # Publish got there first: the wider check is already in place when 0016 runs.
+    command.stamp(cfg, "0015")
+    command.upgrade(cfg, "head")
+    assert refused("officiant") and refused("other", "maybe"), "both checks still hold"
+    with engine.connect() as conn:
+        kept = [tuple(r) for r in conn.execute(vendors_sql)]
+    assert len(kept) == 3 and kept[:2] == before, kept
+    try:
+        command.downgrade(cfg, "0015")
+        raise AssertionError("downgrading with a vendor in Other must stop")
+    except RuntimeError as exc:
+        assert "Other section" in str(exc), exc
+    with engine.begin() as conn:
+        conn.execute(text("DELETE FROM couple_vendors WHERE id LIKE 'cv_%'"))
+    command.downgrade(cfg, "0015")
+    assert refused("other"), "after a downgrade, Other is refused again"
+    command.upgrade(cfg, "head")
+
     print("4. Downgrading to the start and back up again...")
     command.downgrade(cfg, "base")
     command.upgrade(cfg, "head")

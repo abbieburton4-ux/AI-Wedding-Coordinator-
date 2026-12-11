@@ -229,7 +229,7 @@ node e2e.mjs        # screenshots are written next to it
 ### Wired vs. still-mock (as of this handoff)
 
 - **Wired to real data:** couple signup → intake → dashboard /
-  budget / checklist / vendors. The Vendors screen shows the couple's seven sections (PD-012)
+  budget / checklist / vendors. The Vendors screen shows the couple's eight sections (PD-012; Other added by PD-027)
   with the vendors they add, edit and remove (`couple_vendors`, B62; Wildman BT starts in
   Venue). Each vendor has "Paste a reply": the AI reads the price after the couple check the
   text, and saves it as its reading (`couple_vendor_quotes`) without changing the status or

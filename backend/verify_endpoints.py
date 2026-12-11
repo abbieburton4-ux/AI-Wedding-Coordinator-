@@ -3086,7 +3086,10 @@ def test_api_suite():
         assert res.status_code == 200, res.text
         assert res.json()["sections"] == [
             "venue", "food_drink", "flowers_decoration", "photo_video", "entertainment",
-            "hair_makeup", "transportation"], "the seven sections, in PD-012's order"
+            "hair_makeup", "transportation", "other"], \
+            "PD-012's seven sections in order, then Other last (PD-027)"
+        assert res.json()["section_status"]["other"] == "empty", \
+            "an empty Other isn't still to do (PD-027)"
         assert res.json()["vendors"] == []
         assert c.get(v_url, headers=unauth_headers).status_code == 403
 
@@ -3190,7 +3193,7 @@ def test_api_suite():
         assert res.json()["section_status"] == {
             "venue": "looking", "food_drink": "todo", "flowers_decoration": "contacted",
             "photo_video": "looking", "entertainment": "todo", "hair_makeup": "todo",
-            "transportation": "todo"}, res.json()["section_status"]
+            "transportation": "todo", "other": "empty"}, res.json()["section_status"]
         assert c.patch(f"{v_url}/{hall_id}", json={"status": "not_selected"},
                        headers=viewer_headers).status_code == 403, "viewers can't rule one out"
         assert c.patch(f"{v_url}/{hall_id}", json={"status": "contacted"},
@@ -3228,6 +3231,49 @@ def test_api_suite():
         assert c.delete(f"{v_url}/{barn_id}", headers=editor_headers).status_code == 204
         print("   * Not selected: owners and editors only; ignored by the section's status, "
               "so a section of ruled-out vendors shows still to do")
+
+        # Other (PD-027): a section like the rest, except that empty isn't still to do.
+        stationer = {"section": "other", "name": "Placeholder Stationery"}
+        assert c.post(v_url, json=stationer, headers=viewer_headers).status_code == 403, \
+            "viewers can't add to Other"
+        res = c.post(v_url, json=stationer, headers=editor_headers)
+        assert res.status_code == 201 and (res.json()["section"], res.json()["status"]) == (
+            "other", "looking"), res.text
+        other_id = res.json()["id"]
+        with Session(sync_engine) as s:
+            assert s.get(CoupleVendor, other_id).section == "other", "stored as other"
+        assert c.get(v_url, headers=viewer_headers).json()["section_status"]["other"] \
+            == "looking", "with a vendor, Other follows the usual rule"
+        assert c.patch(f"{v_url}/{other_id}", json={"status": "booked"},
+                       headers=viewer_headers).status_code == 403
+        assert c.patch(f"{v_url}/{other_id}", json={"status": "not_selected"},
+                       headers=editor_headers).status_code == 200
+        assert c.get(v_url, headers=viewer_headers).json()["section_status"]["other"] \
+            == "todo", "only ruled-out vendors in Other: still to do, like any section"
+        res = c.patch(f"{v_url}/{other_id}", json={"section": "transportation"},
+                      headers=editor_headers)
+        assert res.status_code == 200 and res.json()["section"] == "transportation"
+        statuses = c.get(v_url, headers=viewer_headers).json()["section_status"]
+        assert (statuses["other"], statuses["transportation"]) == ("empty", "todo"), statuses
+        res = c.patch(f"{v_url}/{other_id}", json={"section": "other", "status": "contacted"},
+                      headers=headers)
+        assert res.status_code == 200 and (res.json()["section"], res.json()["status"]) == (
+            "other", "contacted"), "owners move a vendor into Other"
+        for bad in ("others", "Other", "officiant", ""):
+            assert c.post(v_url, json={"section": bad, "name": "X"},
+                          headers=editor_headers).status_code == 422, bad
+            assert c.patch(f"{v_url}/{other_id}", json={"section": bad},
+                           headers=editor_headers).status_code == 422, bad
+        assert c.delete(f"{v_url}/{other_id}", headers=viewer_headers).status_code == 403
+        assert c.delete(f"{v_url}/{other_id}", headers=editor_headers).status_code == 204
+        assert c.get(v_url, headers=viewer_headers).json()["section_status"]["other"] \
+            == "empty"
+        assert (vendors_module.section_status([], optional=True),
+                vendors_module.section_status(["not_selected"], optional=True)) == (
+            "empty", "todo")
+        print("   * Other: last section; owners and editors add, move, rule out and remove; "
+              "viewers only see; empty shows as empty, not still to do; unknown sections "
+              "still refused")
 
         assert c.delete(f"{v_url}/{vid}", headers=viewer_headers).status_code == 403
         assert c.delete(f"{v_url}/{vid}", headers=editor_headers).status_code == 204

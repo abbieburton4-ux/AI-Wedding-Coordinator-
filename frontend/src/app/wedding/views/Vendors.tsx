@@ -50,11 +50,12 @@ interface Vendor {
 }
 
 /** A section's status, worked out by the server: its furthest vendor still in play,
- *  or "todo" when it has none (Not selected vendors don't count). */
-type CategoryStatus = Exclude<VendorStatus, "not_selected"> | "todo";
+ *  or "todo" when it has none (Not selected vendors don't count). Other, which a wedding
+ *  may not need, is "empty" rather than "todo" while it has no vendors (PD-027). */
+type CategoryStatus = Exclude<VendorStatus, "not_selected"> | "todo" | "empty";
 
 /** Anything a badge can show: a vendor's status, or a section's. */
-type BadgeStatus = VendorStatus | "todo";
+type BadgeStatus = VendorStatus | "todo" | "empty";
 
 interface VendorsResponse {
   sections: string[];
@@ -70,6 +71,7 @@ const SECTIONS = [
   { key: "entertainment", title: "Entertainment", icon: "music_note" },
   { key: "hair_makeup", title: "Hair & makeup", icon: "brush" },
   { key: "transportation", title: "Transportation", icon: "directions_car" },
+  { key: "other", title: "Other", icon: "more_horiz" },
 ] as const;
 
 type SectionKey = (typeof SECTIONS)[number]["key"];
@@ -104,6 +106,11 @@ const STATUS_STYLE: Record<BadgeStatus, { label: string; icon: string; badge: st
     label: "Not selected", icon: "block",
     badge: "bg-status-not-selected text-status-not-selected-foreground",
     edge: "border-l-status-not-selected-foreground/50",
+  },
+  // Quiet on purpose: an empty Other needs nothing done (PD-027).
+  empty: {
+    label: "Nothing added", icon: "remove",
+    badge: "border border-outline-variant/40 text-on-surface-variant", edge: "border-l-outline-variant",
   },
 };
 
@@ -619,13 +626,15 @@ function SectionCard({
 
 // ---- The summary at the top ----------------------------------------------------------
 
-// Still to do stands out most, then looking; contacted and booked stay calm.
+// Still to do stands out most, then looking; contacted and booked stay calm, and an
+// empty Other is quieter still.
 const calmItem = "border border-outline-variant/30 bg-surface-container-low/60";
 const SUMMARY_ITEM: Record<CategoryStatus, string> = {
   todo: "border-[3px] border-status-todo bg-status-todo/10",
   looking: "border-2 border-status-looking-foreground bg-surface-container-lowest",
   contacted: calmItem,
   booked: calmItem,
+  empty: "border border-dashed border-outline-variant/40",
 };
 
 function CategorySummary({
