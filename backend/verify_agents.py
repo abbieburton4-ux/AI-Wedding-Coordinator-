@@ -1320,6 +1320,20 @@ async def run_async_verification():
         assert privacy.redact(text, no_terms) == text, (text, privacy.redact(text, no_terms))
     print("   * B107: slash and en-dash separators and spaced-out digits are caught")
 
+    # B107: a number joined to letters by an underscore is a phone; one joined to digits
+    # by an underscore (a filename's date and time) or an ID is not.
+    for text, cleaned in [
+        ("call_0871234567", "call_[phone]"), ("tel_3125550123", "tel_[phone]"),
+        ("tel_312-555-0123", "tel_[phone]"), ("my_087 123 4567", "my_[phone]"),
+        ("call_0871234567_home", "call_[phone]_home"),
+        ("call_0871234567_1", "call_[phone]_1"), ("ph_+353871234567", "ph_[phone]"),
+    ]:
+        assert privacy.redact(text, no_terms) == cleaned, (text, privacy.redact(text, no_terms))
+        assert privacy.find_personal(text, no_terms) == ["phone"], text
+    for text in ["IMG_20271023_093012345", "q_0123456789", "IMG_3125550123_1"]:
+        assert privacy.redact(text, no_terms) == text, (text, privacy.redact(text, no_terms))
+    print("   * B107: underscore-joined numbers are caught; filenames and IDs are left alone")
+
     for text in ["$12,500.00", "€12,500.00", "EUR12500.00", "2027-10-23", "23/10/2027",
                  "2027-10-23T14:30:00Z", "2027-10-23T09:30:00.123456+00:00",
                  "20271023T093000Z", "Fri 2027-10-22T18:00", "ZIP 60601", "IL60601",

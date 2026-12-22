@@ -12,7 +12,7 @@ Convention: also drop a `# TODO(name, YYYY-MM-DD):` comment at the code site for
 
 0. **B32** — two Claude reply bots and an automatic PR review. Owner, 2026-11-05: "yes, turn off the extra reply bot and Turn off the automatic review on every PR". Done 2026-11-05: both workflows are disabled in the Actions tab, at the owner's request. Their files stay in `.github/workflows/`; deleting them needs a session the owner runs.
 1. **B109** — an "Other" section on the Vendors page (PD-027, ratified; publish question answered: B). `ready` (with the engineer; one guided publish with a known DROP)
-9. **B107** — rarer phone formats the privacy filter still misses. `ready` (low priority; part done in #149: slashes, en dashes and digits spaced one by one are caught. Still open: underscore-joined numbers, numbers with no leading 0 or +, the stray bracket in "Phone([phone]". These risk false alarms on IDs and ZIP codes)
+9. **B107** — rarer phone formats the privacy filter still misses. `ready` (low priority; part done in #149: slashes, en dashes and digits spaced one by one are caught. underscore-joined numbers after letters done in the B107 PR. Still open: numbers with no leading 0 or +, the stray bracket in "Phone([phone]". These risk false alarms on IDs and ZIP codes)
 2. **B52** — Node 22 merged (#139). `owner step` (on Replit: Pull, `node --version` shows v22, Run shows the sign-in page, then Publish)
 3. **B19** — guest planning: list, food, seating (must-have 3). `on hold` (owner, 2026-11-12: "no need to start on guest planning yet")
 4. **B89** — send the budget straight to Google Sheets (PD-019 option C). `on hold` (owner: "maybe c later"; needs its own PD)
