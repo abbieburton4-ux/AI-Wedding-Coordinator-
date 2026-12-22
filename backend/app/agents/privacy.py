@@ -54,11 +54,14 @@ PHONE_RE = re.compile(
 # or "_" still bounds a number, so "IMG_20271023_093012345" keeps its time. Nine or more
 # single digits spaced one by one are removed too (B107), even as part of a longer run:
 # erring towards removal is the safe side for a privacy filter.
+# A number may follow letters joined by an underscore ("call_0871234567", B107), but not
+# digits and an underscore ("IMG_20271023_093012345").
+_NOT_AFTER_DIGIT = r"(?:(?<![\d_])|(?<=[A-Za-z]_))"
 GLUED_PHONE_RE = re.compile(
-    r"(?:\+|\(?(?<![\d_])0)\d[\d\s().\u2013\u2014-]{6,}\d"
-    r"|\(?(?<![\d_])\d{3}(?:\)[\s./\u2013\u2014-]?|[\s./\u2013\u2014-])\d{3}"
-    r"[\s./\u2013\u2014-]\d{4}(?![\d_])"
-    r"|(?<![\d_])[2-9]\d{9}(?![\d_])"
+    r"(?:\+|\(?" + _NOT_AFTER_DIGIT + r"0)\d[\d\s().\u2013\u2014-]{6,}\d"
+    r"|\(?" + _NOT_AFTER_DIGIT + r"\d{3}(?:\)[\s./\u2013\u2014-]?|[\s./\u2013\u2014-])\d{3}"
+    r"[\s./\u2013\u2014-]\d{4}(?!\d|_\d)"
+    r"|" + _NOT_AFTER_DIGIT + r"[2-9]\d{9}(?!\d|_\d)"
     r"|(?<![\d_])\d(?: \d){8,}(?![\d_])"
 )
 GENERIC_PHONE_RES = (PHONE_RE, GLUED_PHONE_RE)
